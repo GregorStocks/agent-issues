@@ -8,7 +8,7 @@ import pytest
 
 from agent_issues.cli import issue_autoclaim
 from agent_issues.json5_utils import dumps_json5
-from agent_issues.local_claims import ClaimRecord
+from agent_issues.local_claims import ClaimConflictError, ClaimRecord
 
 
 def _claim_record(key: str) -> ClaimRecord:
@@ -58,7 +58,7 @@ def test_claim_specific_uses_local_claim_backend(tmp_path: Path, capsys) -> None
         ) as mock_claim,
         patch.object(issue_autoclaim, "current_owner_claims", return_value=[]),
     ):
-        issue_autoclaim.claim_specific("p1-first")
+        issue_autoclaim.claim_specific(["p1-first"])
 
     mock_claim.assert_called_once()
     assert capsys.readouterr().out == "Claimed: p1-first\n"
@@ -157,9 +157,25 @@ def test_main_exits_2_on_default_branch(tmp_path: Path) -> None:
         issue_autoclaim.main()
 
 
-def test_claim_specific_exits_2_when_worktree_already_claims_other_issue(
-    tmp_path: Path,
-) -> None:
+def test_claim_specific_claims_several_issues_at_once(tmp_path: Path, capsys) -> None:
+    issues_dir = tmp_path / "issues"
+    issues_dir.mkdir()
+    (issues_dir / "p1-first.json5").write_text(dumps_json5({"title": "First", "priority": 1}))
+    (issues_dir / "p2-second.json5").write_text(dumps_json5({"title": "Second", "priority": 2}))
+    issue_autoclaim.ISSUES_DIR = issues_dir
+
+    with patch.object(
+        issue_autoclaim,
+        "claim_exact_keys",
+        return_value=[_claim_record("first"), _claim_record("second")],
+    ) as mock_claim:
+        issue_autoclaim.claim_specific(["p1-first", "p2-second.json5", "p1-first"])
+
+    assert mock_claim.call_args.args == ("issues", ["first", "second"])
+    assert capsys.readouterr().out == "Claimed: p1-first\nClaimed: p2-second\n"
+
+
+def test_claim_specific_adds_to_existing_claims(tmp_path: Path, capsys) -> None:
     issues_dir = tmp_path / "issues"
     issues_dir.mkdir()
     (issues_dir / "p1-first.json5").write_text(dumps_json5({"title": "First", "priority": 1}))
@@ -172,6 +188,29 @@ def test_claim_specific_exits_2_when_worktree_already_claims_other_issue(
             "current_owner_claims",
             return_value=[_claim_record("first")],
         ),
-        pytest.raises(SystemExit, match="2"),
+        patch.object(
+            issue_autoclaim,
+            "claim_exact_keys",
+            return_value=[_claim_record("second")],
+        ),
     ):
-        issue_autoclaim.claim_specific("p2-second")
+        issue_autoclaim.claim_specific(["p2-second"])
+
+    assert capsys.readouterr().out == "Claimed: p2-second\n"
+
+
+def test_claim_specific_exits_1_on_conflict(tmp_path: Path) -> None:
+    issues_dir = tmp_path / "issues"
+    issues_dir.mkdir()
+    (issues_dir / "p1-first.json5").write_text(dumps_json5({"title": "First", "priority": 1}))
+    issue_autoclaim.ISSUES_DIR = issues_dir
+
+    with (
+        patch.object(
+            issue_autoclaim,
+            "claim_exact_keys",
+            side_effect=ClaimConflictError("taken"),
+        ),
+        pytest.raises(SystemExit, match="1"),
+    ):
+        issue_autoclaim.claim_specific(["p1-first"])

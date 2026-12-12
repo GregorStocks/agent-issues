@@ -78,8 +78,8 @@ issue-query --max-priority 2
 issue-query --search "streaming"
 
 issue-autoclaim
-issue-autoclaim <issue-name>
-issue-claim <issue-name>
+issue-autoclaim <issue-name> [<issue-name> ...]
+issue-claim <issue-name> [<issue-name> ...]
 issue-claim --current
 issue-claim --list
 
@@ -90,6 +90,11 @@ issue-lint
 `issue-autoclaim` is the normal claim path because it merges the default branch
 first and respects the shared local claim store. `issue-claim` is for narrower
 cases where the caller explicitly needs to claim without that merge.
+
+A branch may hold several claims, for example when one PR resolves a batch of related issues.
+Claim them explicitly by name, in one call or across several; each call is atomic, so a conflict on any named issue claims none of them.
+`issue-claim --current` prints every claim held by the current worktree and branch, one stem per line.
+Bare `issue-autoclaim` still refuses to auto-pick when the worktree already holds a claim, and `issue-abandon` releases all of the worktree's claims.
 
 ### Stale Claims
 
