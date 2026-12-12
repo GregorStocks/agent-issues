@@ -93,11 +93,11 @@ issue-query --search "streaming"
 ### Claim an issue
 
 ```bash
-issue-autoclaim              # auto-pick highest priority unclaimed
-issue-autoclaim <issue-name> # claim a specific issue
-issue-claim <issue-name>     # claim without merging default branch first
-issue-claim --current        # show current claim
-issue-claim --list           # list all active claims
+issue-autoclaim                     # auto-pick highest priority unclaimed
+issue-autoclaim <issue-name> [...]  # claim specific issues
+issue-claim <issue-name> [...]      # claim without merging default branch first
+issue-claim --current               # show this branch's claims, one per line
+issue-claim --list                  # list all active claims
 ```
 
 ### Finalize a PR

@@ -1,4 +1,4 @@
-"""Claim an issue automatically or by explicit name."""
+"""Claim an issue automatically, or one or more issues by explicit name."""
 
 import subprocess
 import sys
@@ -42,34 +42,8 @@ def _claimed_issue_stem(key: str) -> str:
     return resolve_issue_stem_for_key(ISSUES_DIR, key) or key
 
 
-def _existing_owner_issue_claim() -> str | None:
-    existing_claims = current_owner_claims(ISSUE_NAMESPACE)
-    if not existing_claims:
-        return None
-    assert len(existing_claims) == 1, (
-        f"Expected at most one issue claim for this worktree, got {existing_claims}"
-    )
-    return existing_claims[0].key
-
-
-def _refuse_if_already_claiming(*, target_key: str | None) -> None:
-    existing_key = _existing_owner_issue_claim()
-    if existing_key is None or existing_key == target_key:
-        return
-
-    existing_stem = _claimed_issue_stem(existing_key)
-    if target_key is None:
-        print(
-            f"Error: worktree already claims {existing_stem}; refusing to auto-claim another issue",
-            file=sys.stderr,
-        )
-    else:
-        print(
-            f"Error: worktree already claims {existing_stem}; refusing to also claim "
-            f"{_claimed_issue_stem(target_key)}",
-            file=sys.stderr,
-        )
-    sys.exit(2)
+def _existing_owner_issue_claims() -> list[str]:
+    return sorted(record.key for record in current_owner_claims(ISSUE_NAMESPACE))
 
 
 def _ensure_not_on_default_branch() -> None:
@@ -84,49 +58,44 @@ def _ensure_not_on_default_branch() -> None:
     sys.exit(2)
 
 
-def claim_specific(issue_name: str) -> None:
-    stem = issue_stem(issue_name)
-    path = issue_path(ISSUES_DIR, issue_name)
-    assert path.exists(), f"Issue file not found: {path}"
-    issue_key = canonical_issue_key(stem)
-    _refuse_if_already_claiming(target_key=issue_key)
-
-    metadata = {
-        issue_key: {
+def claim_specific(issue_names: list[str]) -> None:
+    stems = list(dict.fromkeys(issue_stem(name) for name in issue_names))
+    metadata = {}
+    for stem in stems:
+        path = issue_path(ISSUES_DIR, stem)
+        assert path.exists(), f"Issue file not found: {path}"
+        metadata[canonical_issue_key(stem)] = {
             "issue_stem_at_claim": stem,
             "issue_title": load_issue(path)["title"],
         }
-    }
+
     try:
         records = claim_exact_keys(
             ISSUE_NAMESPACE,
-            [issue_key],
+            list(metadata),
             metadata_by_key=metadata,
         )
     except ClaimConflictError as exc:
         print(str(exc), file=sys.stderr)
         sys.exit(1)
 
-    print(f"Claimed: {_claimed_issue_stem(records[0].key)}")
+    for record in records:
+        print(f"Claimed: {_claimed_issue_stem(record.key)}")
 
 
 def main() -> None:
     merge_default_branch()
     _ensure_not_on_default_branch()
 
-    if len(sys.argv) > 2:
-        print("Usage: issue-autoclaim [issue-name]", file=sys.stderr)
-        sys.exit(2)
-
-    if len(sys.argv) == 2:
-        claim_specific(sys.argv[1])
+    if len(sys.argv) >= 2:
+        claim_specific(sys.argv[1:])
         return
 
-    existing_key = _existing_owner_issue_claim()
-    if existing_key is not None:
+    existing_keys = _existing_owner_issue_claims()
+    if existing_keys:
+        existing = ", ".join(_claimed_issue_stem(key) for key in existing_keys)
         print(
-            f"Error: worktree already claims {_claimed_issue_stem(existing_key)}; "
-            "refusing to auto-claim another issue",
+            f"Error: worktree already claims {existing}; refusing to auto-claim another issue",
             file=sys.stderr,
         )
         sys.exit(2)

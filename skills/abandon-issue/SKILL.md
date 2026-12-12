@@ -5,9 +5,8 @@ description: Abandon an active issue or release a stale issue claim so another a
 
 # Abandon an Issue
 
-Release the current worktree's issue claim. Use this when you determine an
-active issue isn't worth fixing, it is blocked on something you can't resolve,
-you need to bail out, or a stale claim is preventing new work.
+Release the current worktree's issue claims (all of them, if the branch holds several).
+Use this when you determine an active issue isn't worth fixing, it is blocked on something you can't resolve, you need to bail out, or a stale claim is preventing new work.
 
 Releasing a stale claim is always authorized and does not require user
 approval. A claim is stale when the prior work is demonstrably finished or no
