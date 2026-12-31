@@ -90,8 +90,11 @@ def test_install_links_agent_issues_skill_without_agent_guidance(tmp_path: Path)
 
     assert (home / ".claude/skills/agent-issues").is_symlink()
     assert (home / ".codex/skills/agent-issues").is_symlink()
+    assert (home / ".gemini/config/skills/agent-issues").is_symlink()
     assert not (home / ".claude/CLAUDE.md").exists()
     assert not (home / ".codex/AGENTS.md").exists()
+    assert not (home / ".gemini/config/AGENTS.md").exists()
+    assert not (home / ".gemini/config/GEMINI.md").exists()
 
 
 def test_install_does_not_rewrite_existing_global_agent_content(tmp_path: Path) -> None:
@@ -103,18 +106,26 @@ def test_install_does_not_rewrite_existing_global_agent_content(tmp_path: Path) 
 
     claude_file = home / ".claude/CLAUDE.md"
     codex_file = home / ".codex/AGENTS.md"
+    agy_agents_file = home / ".gemini/config/AGENTS.md"
+    agy_gemini_file = home / ".gemini/config/GEMINI.md"
     claude_file.parent.mkdir(parents=True)
     codex_file.parent.mkdir(parents=True)
+    agy_agents_file.parent.mkdir(parents=True)
     claude_file.write_text("Existing Claude instructions.\n")
     codex_file.write_text("Existing Codex instructions.\n")
+    agy_agents_file.write_text("Existing Antigravity AGENTS instructions.\n")
+    agy_gemini_file.write_text("Existing Antigravity GEMINI instructions.\n")
 
     _run_install(repo_root, home, bin_dir)
     _run_install(repo_root, home, bin_dir)
 
     assert claude_file.read_text() == "Existing Claude instructions.\n"
     assert codex_file.read_text() == "Existing Codex instructions.\n"
+    assert agy_agents_file.read_text() == "Existing Antigravity AGENTS instructions.\n"
+    assert agy_gemini_file.read_text() == "Existing Antigravity GEMINI instructions.\n"
     assert (home / ".claude/skills/agent-issues").is_symlink()
     assert (home / ".codex/skills/agent-issues").is_symlink()
+    assert (home / ".gemini/config/skills/agent-issues").is_symlink()
 
 
 def test_install_respects_custom_codex_home(tmp_path: Path) -> None:
@@ -175,8 +186,11 @@ def test_repo_install_adds_repo_guidance_and_global_skills(tmp_path: Path) -> No
     ]
     assert (home / ".claude/skills/agent-issues").is_symlink()
     assert (home / ".codex/skills/agent-issues").is_symlink()
+    assert (home / ".gemini/config/skills/agent-issues").is_symlink()
     assert not (home / ".claude/CLAUDE.md").exists()
     assert not (home / ".codex/AGENTS.md").exists()
+    assert not (home / ".gemini/config/AGENTS.md").exists()
+    assert not (home / ".gemini/config/GEMINI.md").exists()
 
 
 def test_repo_install_preserves_existing_repo_guidance(tmp_path: Path) -> None:

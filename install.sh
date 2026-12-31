@@ -5,7 +5,7 @@
 #   ./install.sh
 #
 # This installs the Python CLI with `uv tool install --editable`, then links
-# the skills into Claude Code and Codex skill directories.
+# the skills into Claude Code, Codex, and Antigravity skill directories.
 
 set -e
 
@@ -20,40 +20,35 @@ fi
 uv tool install --force --editable "$SCRIPT_DIR"
 UV_BIN_DIR="$(uv tool dir --bin)"
 
-# Claude Code global skills
-CLAUDE_SKILLS="$HOME/.claude/skills"
-mkdir -p "$CLAUDE_SKILLS"
+link_skills() {
+    local dest_dir="$1"
+    mkdir -p "$dest_dir"
 
-for skill_dir in "$SKILLS_DIR"/*/; do
-    skill_name="$(basename "$skill_dir")"
-    target="$CLAUDE_SKILLS/$skill_name"
-    if [ -L "$target" ]; then
-        rm "$target"
-    elif [ -e "$target" ]; then
-        echo "Warning: $target exists and is not a symlink, skipping"
-        continue
-    fi
-    ln -s "$skill_dir" "$target"
-    echo "Linked: $target -> $skill_dir"
-done
+    for skill_dir in "$SKILLS_DIR"/*/; do
+        local skill_name
+        local target
+        skill_name="$(basename "$skill_dir")"
+        target="$dest_dir/$skill_name"
+        if [ -L "$target" ]; then
+            rm "$target"
+        elif [ -e "$target" ]; then
+            echo "Warning: $target exists and is not a symlink, skipping"
+            continue
+        fi
+        ln -s "$skill_dir" "$target"
+        echo "Linked: $target -> $skill_dir"
+    done
+}
+
+# Claude Code global skills
+link_skills "$HOME/.claude/skills"
 
 # Codex global skills
 CODEX_HOME_DIR="${CODEX_HOME:-$HOME/.codex}"
-CODEX_SKILLS="$CODEX_HOME_DIR/skills"
-mkdir -p "$CODEX_SKILLS"
+link_skills "$CODEX_HOME_DIR/skills"
 
-for skill_dir in "$SKILLS_DIR"/*/; do
-    skill_name="$(basename "$skill_dir")"
-    target="$CODEX_SKILLS/$skill_name"
-    if [ -L "$target" ]; then
-        rm "$target"
-    elif [ -e "$target" ]; then
-        echo "Warning: $target exists and is not a symlink, skipping"
-        continue
-    fi
-    ln -s "$skill_dir" "$target"
-    echo "Linked: $target -> $skill_dir"
-done
+# Antigravity global skills
+link_skills "$HOME/.gemini/config/skills"
 
 echo ""
 echo "Skills installed."
